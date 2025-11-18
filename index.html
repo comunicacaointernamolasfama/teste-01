@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEO-ARABICA | Digital Brew</title>
+    <style>
+        /* --- FONTS & RESETS --- */
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+        :root {
+            --bg-dark: #050505;
+            --neon-amber: #ffae00; /* O calor do café */
+            --neon-soft: #ffe6a8; /* Creme */
+            --cyber-gray: #1a1a1a;
+            --scanline: rgba(0, 0, 0, 0.5);
+            --glass: rgba(20, 20, 20, 0.7);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--neon-soft);
+            font-family: 'Space Mono', monospace;
+            overflow-x: hidden;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* --- BACKGROUND FX (RAIN + NOISE) --- */
+        #canvas-rain {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.4;
+            pointer-events: none;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.2));
+            background-size: 100% 4px;
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        .vignette {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, transparent 60%, black 100%);
+            z-index: 99;
+            pointer-events: none;
+        }
+
+        /* --- LAYOUT --- */
+        .container {
+            position: relative;
+            z-index: 10;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        nav {
+            position: absolute;
+            top: 2rem;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 174, 0, 0.2);
+            padding-bottom: 1rem;
+        }
+
+        .logo {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+            color: var(--neon-amber);
+            text-shadow: 0 0 10px rgba(255, 174, 0, 0.4);
+            font-style: italic;
+        }
+
+        .status {
+            font-size: 0.8rem;
+            color: #555;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--neon-amber);
+            border-radius: 50%;
+            animation: pulse 3s infinite;
+        }
+
+        /* --- HERO SECTION --- */
+        .hero {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4rem;
+            align-items: center;
+            margin-top: 4rem;
+        }
+
+        .hero-text h1 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 5rem;
+            line-height: 0.9;
+            margin-bottom: 1.5rem;
+            color: var(--neon-soft);
+            font-style: italic;
+        }
+
+        .hero-text h1 span {
+            font-family: 'Space Mono', monospace;
+            font-style: normal;
+            font-size: 1.5rem;
+            display: block;
+            color: var(--neon-amber);
+            margin-bottom: 10px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            text-shadow: 0 0 5px var(--neon-amber);
+        }
+
+        .hero-description {
+            line-height: 1.8;
+            color: #aaa;
+            margin-bottom: 3rem;
+            max-width: 450px;
+            border-left: 2px solid var(--neon-amber);
+            padding-left: 1.5rem;
+        }
+
+        .cta-btn {
+            display: inline-block;
+            padding: 1rem 2.5rem;
+            background: transparent;
+            color: var(--neon-amber);
+            border: 1px solid var(--neon-amber);
+            text-transform: uppercase;
+            font-weight: 700;
+            text-decoration: none;
+            letter-spacing: 2px;
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .cta-btn::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: var(--neon-amber);
+            transition: all 0.4s ease;
+            z-index: -1;
+            opacity: 0.1;
+        }
+
+        .cta-btn:hover {
+            box-shadow: 0 0 20px rgba(255, 174, 0, 0.4), inset 0 0 10px rgba(255, 174, 0, 0.2);
+            text-shadow: 0 0 8px var(--neon-amber);
+        }
+        
+        .cta-btn:hover::before {
+            left: 0;
+        }
+
+        /* --- PRODUCT CARD (HUD STYLE) --- */
+        .product-hud {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            border: 1px solid rgba(255, 174, 0, 0.1);
+            background: var(--glass);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .hud-corners {
+            position: absolute;
+            width: 100%; height: 100%;
+            pointer-events: none;
+        }
+        
+        .hud-corners::before, .hud-corners::after {
+            content: ''; position: absolute;
+            width: 20px; height: 20px;
+            border: 2px solid var(--neon-amber);
+            transition: all 0.5s ease;
+        }
+        .hud-corners::before { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+        .hud-corners::after { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+
+        /* Representação do Café com CSS puro */
+        .coffee-cup-container {
+            position: relative;
+        }
+
+        .cup-silhouette {
+            width: 140px;
+            height: 180px;
+            border: 2px solid var(--neon-amber);
+            border-radius: 0 0 20px 20px;
+            position: relative;
+            box-shadow: 0 0 15px rgba(255, 174, 0, 0.1), inset 0 0 20px rgba(255, 174, 0, 0.1);
+        }
+
+        .cup-silhouette::after {
+            content: '';
+            position: absolute;
+            top: 30px; right: -35px;
+            width: 30px; height: 60px;
+            border: 2px solid var(--neon-amber);
+            border-left: none;
+            border-radius: 0 20px 20px 0;
+        }
+
+        .liquid {
+            position: absolute;
+            bottom: 10px; left: 10px; right: 10px;
+            height: 0%;
+            background: linear-gradient(to top, #3d2000, var(--neon-amber));
+            opacity: 0.6;
+            animation: fillCup 4s ease-out forwards 1s;
+            border-radius: 0 0 10px 10px;
+            box-shadow: 0 0 20px var(--neon-amber);
+        }
+
+        .steam {
+            position: absolute;
+            top: -40px; left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+        }
+
+        .steam span {
+            display: block;
+            width: 4px; height: 40px;
+            background: var(--neon-soft);
+            border-radius: 50%;
+            filter: blur(4px);
+            opacity: 0;
+            animation: rise 3s infinite ease-in-out;
+        }
+
+        .steam span:nth-child(1) { animation-delay: 4.5s; height: 30px; }
+        .steam span:nth-child(2) { animation-delay: 5.0s; height: 50px; }
+        .steam span:nth-child(3) { animation-delay: 4.8s; height: 35px; }
+
+        /* --- TECH SPECS --- */
+        .tech-specs {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            text-align: right;
+            font-size: 0.7rem;
+            color: var(--neon-amber);
+        }
+
+        .glitch-text {
+            position: relative;
+        }
+        
+        /* --- ANIMATIONS --- */
+        @keyframes pulse {
+            0% { opacity: 0.5; box-shadow: 0 0 0 var(--neon-amber); }
+            50% { opacity: 1; box-shadow: 0 0 10px var(--neon-amber); }
+            100% { opacity: 0.5; box-shadow: 0 0 0 var(--neon-amber); }
+        }
+
+        @keyframes fillCup {
+            0% { height: 0%; }
+            100% { height: 75%; }
+        }
+
+        @keyframes rise {
+            0% { transform: translateY(0) scaleY(1); opacity: 0; }
+            50% { opacity: 0.6; }
+            100% { transform: translateY(-60px) scaleY(2); opacity: 0; }
+        }
+
+        @media (max-width: 768px) {
+            .hero { grid-template-columns: 1fr; text-align: center; }
+            .hero-description { margin: 0 auto 3rem auto; border-left: none; border-bottom: 2px solid var(--neon-amber); padding-bottom: 1rem; padding-left: 0; }
+            .hero-text h1 { font-size: 3rem; }
+            .product-hud { height: 400px; margin-top: 2rem;}
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Visual Layers -->
+    <canvas id="canvas-rain"></canvas>
+    <div class="scanlines"></div>
+    <div class="vignette"></div>
+
+    <!-- Content -->
+    <div class="container">
+        <nav>
+            <div class="logo">NEO-ARABICA</div>
+            <div class="status">
+                <span>SYSTEM: COZY</span>
+                <div class="status-dot"></div>
+            </div>
+        </nav>
+
+        <main class="hero">
+            <div class="hero-text">
+                <h1>
+                    <span data-value="2077 VINTAGE">2077 VINTAGE</span>
+                    Silêncio <br>Liquefeito
+                </h1>
+                <p class="hero-description">
+                    Baixe a ansiedade da cidade. Um blend de torra escura cultivado em hidroponia de baixa órbita, perfeito para manhãs chuvosas de domingo. Alta voltagem de cafeína, baixa latência emocional.
+                </p>
+                <a href="#" class="cta-btn" onmouseover="glitchEffect(this)">Iniciar Infusão</a>
+            </div>
+
+            <div class="product-hud">
+                <div class="hud-corners"></div>
+                
+                <div class="coffee-cup-container">
+                    <div class="steam">
+                        <span></span><span></span><span></span>
+                    </div>
+                    <div class="cup-silhouette">
+                        <div class="liquid"></div>
+                    </div>
+                </div>
+
+                <div class="tech-specs">
+                    <p>TEMP: 93°C</p>
+                    <p>PH: 5.02</p>
+                    <p>ORIGIN: SECTOR 7</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- THE RAIN SCRIPT (Cyberpunk Rain but Warm) ---
+        const canvas = document.getElementById('canvas-rain');
+        const ctx = canvas.getContext('2d');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        // Caracteres para a chuva (Mistura de Katakana e Hex)
+        const chars = '01010101アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン';
+        const charArr = chars.split('');
+
+        const fontSize = 14;
+        const columns = width / fontSize;
+        const drops = [];
+
+        for(let x = 0; x < columns; x++) {
+            drops[x] = 1;
+        }
+
+        function drawRain() {
+            // Fundo com rastro suave (efeito ghosting)
+            ctx.fillStyle = 'rgba(5, 5, 5, 0.05)';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.fillStyle = '#ffae00'; // Cor Neon Amber
+            ctx.font = fontSize + 'px monospace';
+
+            for(let i = 0; i < drops.length; i++) {
+                const text = charArr[Math.floor(Math.random() * charArr.length)];
+                
+                // Efeito de variação de opacidade para parecer reflexo em janela
+                const opacity = Math.random() > 0.9 ? 1 : 0.3;
+                ctx.globalAlpha = opacity;
+
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                
+                // Resetar gota para o topo aleatoriamente
+                if(drops[i] * fontSize > height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                
+                // Velocidade lenta (Vibe de Domingo)
+                drops[i] += 0.5; 
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        setInterval(drawRain, 33);
+
+        // Resize handling
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+
+        // --- TEXT GLITCH EFFECT ---
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        
+        // Aplica o efeito no subtítulo "2077 VINTAGE" automaticamente às vezes
+        const targetSpan = document.querySelector('h1 span');
+        
+        function runGlitch(element) {
+            let iterations = 0;
+            const originalText = element.dataset.value || element.innerText;
+            
+            const interval = setInterval(() => {
+                element.innerText = originalText.split("")
+                    .map((letter, index) => {
+                        if(index < iterations) {
+                            return originalText[index];
+                        }
+                        return letters[Math.floor(Math.random() * 26)];
+                    })
+                    .join("");
+                
+                if(iterations >= originalText.length){ 
+                    clearInterval(interval);
+                }
+                
+                iterations += 1 / 3;
+            }, 30);
+        }
+
+        // Rodar glitch ao carregar
+        setTimeout(() => runGlitch(targetSpan), 1000);
+        
+        // Rodar glitch aleatoriamente a cada 10-20 segundos
+        setInterval(() => {
+            runGlitch(targetSpan);
+        }, 15000);
+
+        // Função para o botão
+        function glitchEffect(btn) {
+            // Efeito sonoro visual (opcional)
+            btn.style.borderColor = '#fff';
+            setTimeout(() => btn.style.borderColor = '#ffae00', 100);
+        }
+
+    </script>
+</body>
+</html>
