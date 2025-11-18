@@ -1,444 +1,492 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RAYCASTER_V1 // CYBER-DUNGEON</title>
+    <title>ORBITAL CHAOS // N-BODY SIM</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;500;700&display=swap');
 
         :root {
-            --neon-green: #0f0;
-            --neon-blue: #00f3ff;
-            --dark-bg: #050505;
+            --void: #050505;
+            --ui-bg: rgba(10, 10, 15, 0.6);
+            --accent: #00f3ff;
+            --hot: #ff0055;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
-        
+
         body {
-            background: #000;
+            background-color: var(--void);
+            color: var(--accent);
+            font-family: 'Rajdhani', sans-serif;
             overflow: hidden;
-            font-family: 'Share Tech Mono', monospace;
-            color: var(--neon-green);
             height: 100vh;
             width: 100vw;
         }
 
-        /* O Canvas do Jogo */
-        #game-screen {
+        canvas {
             display: block;
-            width: 100%;
-            height: 100%;
-            image-rendering: pixelated; /* Estilo Retro */
+            filter: contrast(1.2) brightness(1.1);
         }
 
-        /* UI Overlay */
-        .ui-layer {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none;
-            z-index: 10;
-        }
-
-        .hud-top {
+        /* --- UI OVERLAY --- */
+        .hud {
             position: absolute;
             top: 20px; left: 20px;
+            width: 300px;
+            background: var(--ui-bg);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-left: 3px solid var(--accent);
+            padding: 20px;
+            pointer-events: auto;
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 5px;
+            color: #fff;
+            text-shadow: 0 0 10px var(--accent);
+        }
+
+        p.sub {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+
+        .controls {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 15px;
         }
 
-        .controls-hint {
+        .control-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        input[type="range"] {
+            width: 120px;
+            accent-color: var(--accent);
+        }
+
+        button {
+            background: rgba(0, 243, 255, 0.1);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 10px;
+            font-family: inherit;
+            text-transform: uppercase;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            background: var(--accent);
+            color: #000;
+            box-shadow: 0 0 15px var(--accent);
+        }
+
+        button.danger {
+            border-color: var(--hot);
+            color: var(--hot);
+            background: rgba(255, 0, 85, 0.1);
+        }
+        button.danger:hover {
+            background: var(--hot);
+            color: #fff;
+            box-shadow: 0 0 15px var(--hot);
+        }
+
+        .stats {
             position: absolute;
             bottom: 20px; left: 20px;
-            background: rgba(0,0,0,0.7);
-            padding: 10px;
-            border: 1px solid var(--neon-green);
+            font-family: monospace;
+            color: #666;
             font-size: 12px;
+            pointer-events: none;
         }
 
-        .crosshair {
+        /* Hint Overlay */
+        .hint {
             position: absolute;
             top: 50%; left: 50%;
-            width: 20px; height: 20px;
             transform: translate(-50%, -50%);
-            border: 1px solid rgba(0, 243, 255, 0.5);
-            border-radius: 50%;
-        }
-        .crosshair::after {
-            content: ''; position: absolute; top: 50%; left: 50%;
-            width: 2px; height: 2px; background: var(--neon-blue);
-            transform: translate(-50%, -50%);
-        }
-
-        /* Efeitos de Tela Retro */
-        .scanlines {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.2));
-            background-size: 100% 4px;
-            z-index: 20; opacity: 0.3; pointer-events: none;
-        }
-        .vignette {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: radial-gradient(circle, transparent 50%, black 120%);
-            z-index: 19; pointer-events: none;
+            color: rgba(255,255,255,0.3);
+            font-size: 2rem;
+            font-weight: 100;
+            pointer-events: none;
+            opacity: 0;
+            animation: fadeOut 4s forwards 1s;
         }
 
-        /* O Minimapa */
-        #minimap {
-            background: rgba(0, 0, 0, 0.8);
-            border: 1px solid var(--neon-green);
-            margin-bottom: 10px;
-        }
-
-        /* Weapon / Hand */
-        .weapon {
-            position: absolute;
-            bottom: -50px; right: 15%;
-            width: 300px; height: 300px;
-            background: linear-gradient(90deg, #111, #222, #111);
-            transform: rotate(-10deg);
-            z-index: 8;
-            border-left: 2px solid var(--neon-blue);
-            border-top: 2px solid var(--neon-blue);
-            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
-            animation: idleWeapon 4s infinite ease-in-out;
-        }
-
-        @keyframes idleWeapon {
-            0%, 100% { transform: translateY(0) rotate(-10deg); }
-            50% { transform: translateY(10px) rotate(-8deg); }
-        }
+        @keyframes fadeOut { to { opacity: 0; } }
 
     </style>
 </head>
 <body>
 
-    <!-- Efeitos Visuais -->
-    <div class="scanlines"></div>
-    <div class="vignette"></div>
+    <div class="hint">CLICK & DRAG TO CREATE MATTER</div>
 
-    <!-- Camada do Jogo -->
-    <canvas id="game-screen"></canvas>
-
-    <!-- Interface -->
-    <div class="ui-layer">
-        <div class="hud-top">
-            <canvas id="minimap" width="150" height="150"></canvas>
-            <div>
-                <span style="color: var(--neon-blue)">FPS:</span> <span id="fps-counter">60</span><br>
-                POS: <span id="pos-display">0,0</span>
+    <div class="hud">
+        <h1>Orbital Chaos</h1>
+        <p class="sub">N-BODY GRAVITY SIMULATOR</p>
+        
+        <div class="controls">
+            <div class="control-group">
+                <span>Time Scale</span>
+                <input type="range" id="time-scale" min="0" max="3" step="0.1" value="1">
             </div>
-        </div>
-
-        <div class="crosshair"></div>
-        <div class="weapon"></div>
-
-        <div class="controls-hint">
-            [W/A/S/D] ou [SETAS] para Mover<br>
-            [SHIFT] para Correr<br>
-            Explore o Labirinto
+            <div class="control-group">
+                <span>Gravity (G)</span>
+                <input type="range" id="g-force" min="0.1" max="5" step="0.1" value="0.8">
+            </div>
+            <div class="control-group">
+                <span>Trails</span>
+                <input type="checkbox" id="trails-check" checked>
+            </div>
+            
+            <button id="btn-galaxy">Spawn Galaxy</button>
+            <button id="btn-clear" class="danger">Collapse Universe</button>
         </div>
     </div>
 
+    <div class="stats">
+        OBJECTS: <span id="count">0</span> | FPS: <span id="fps">60</span>
+    </div>
+
+    <canvas id="sim-canvas"></canvas>
+
 <script>
-/* 
-    ENGINE DE RAYCASTING SIMPLIFICADA (DDA Algorithm)
-    Baseada na lógica original do Wolfenstein 3D.
-*/
+/**
+ * ORBITAL CHAOS ENGINE
+ * Uma simulação de gravidade newtoniana interativa.
+ * Cada partícula atrai todas as outras partículas.
+ * Complexidade: O(N^2) - Computacionalmente intensivo, visualmente impressionante.
+ */
 
-const canvas = document.getElementById('game-screen');
-const ctx = canvas.getContext('2d', { alpha: false }); // Otimização
-
-// Configuração do Minimapa
-const miniCanvas = document.getElementById('minimap');
-const miniCtx = miniCanvas.getContext('2d');
+const canvas = document.getElementById('sim-canvas');
+const ctx = canvas.getContext('2d');
 
 let width, height;
-const mapWidth = 24;
-const mapHeight = 24;
+let particles = [];
+let suns = []; // Objetos fixos de alta massa
 
-// O Mapa (1 = Parede, 0 = Vazio, 2 = Pilar, 3 = Parede Especial)
-// Um design de labirinto básico
-const worldMap = [
-  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,1,1,1,1,1,0,0,0,0,3,0,3,0,3,0,0,0,0,0,1],
-  [1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,1,0,0,0,1,0,0,0,0,3,0,0,0,3,0,0,0,0,0,1],
-  [1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,1,1,0,1,1,0,0,0,0,3,0,3,0,3,0,0,0,0,0,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,2,0,2,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,2,0,0,0,0,2,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,2,0,2,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,2,0,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
-];
-
-// Estado do Jogador
-const player = {
-    x: 22,          // Posição X Inicial
-    y: 12,          // Posição Y Inicial
-    dirX: -1,       // Vetor de Direção X
-    dirY: 0,        // Vetor de Direção Y
-    planeX: 0,      // Vetor do Plano da Câmera (FOV)
-    planeY: 0.66    // Determina o FOV (0.66 é aprox 66 graus, padrão Doom)
+// Configurações da Física
+const CONFIG = {
+    G: 0.8,             // Constante Gravitacional
+    softening: 5,       // Evita divisão por zero e ejeções infinitas
+    dt: 1,              // Passo de tempo (Time scale)
+    trails: true,       // Rastro visual
+    collision: true     // Fusão de partículas
 };
 
-// Controles
-const keys = {
-    w: false, a: false, s: false, d: false, shift: false,
-    ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false
-};
+// Input Elements
+const timeSlider = document.getElementById('time-scale');
+const gSlider = document.getElementById('g-force');
+const trailCheck = document.getElementById('trails-check');
+const countSpan = document.getElementById('count');
+const fpsSpan = document.getElementById('fps');
 
-// Variaveis de Loop
+// --- CLASSE DE VETOR BÁSICO ---
+class Vector {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+    }
+    add(v) { this.x += v.x; this.y += v.y; return this; }
+    sub(v) { this.x -= v.x; this.y -= v.y; return this; }
+    mult(n) { this.x *= n; this.y *= n; return this; }
+    mag() { return Math.sqrt(this.x*this.x + this.y*this.y); }
+    dist(v) { 
+        const dx = this.x - v.x;
+        const dy = this.y - v.y;
+        return Math.sqrt(dx*dx + dy*dy);
+    }
+}
+
+// --- A PARTÍCULA ---
+class Particle {
+    constructor(x, y, mass, vx = 0, vy = 0, isStatic = false) {
+        this.pos = new Vector(x, y);
+        this.vel = new Vector(vx, vy);
+        this.acc = new Vector(0, 0);
+        this.mass = mass;
+        this.radius = Math.sqrt(mass) * 2; // Tamanho baseado na massa
+        this.isStatic = isStatic;
+        
+        // Cor baseada na "Temperatura" (Massa/Energia)
+        if(this.isStatic) {
+            this.color = '#fff'; // Buraco negro/Estrela fixa
+            this.glow = '#fff';
+        } else {
+            // Matiz aleatório com saturação alta para efeito Neon
+            const hue = Math.random() * 60 + 200; // Azuis e Roxos
+            this.color = `hsl(${hue}, 100%, 70%)`;
+            this.glow = `hsl(${hue}, 100%, 50%)`;
+        }
+        
+        this.history = []; // Para trilhas
+    }
+
+    update() {
+        if (this.isStatic) return;
+
+        this.vel.add(this.acc);
+        this.pos.add(this.vel);
+        this.acc.mult(0); // Reseta aceleração para o próximo frame
+
+        // Gerenciamento de trilhas (Otimização: só salva a cada 3 frames)
+        if (CONFIG.trails && Math.random() > 0.7) {
+            this.history.push({x: this.pos.x, y: this.pos.y});
+            if (this.history.length > 20) this.history.shift();
+        }
+    }
+
+    draw(ctx) {
+        // Efeito de brilho (Glow)
+        ctx.shadowBlur = this.radius * 2;
+        ctx.shadowColor = this.glow;
+        
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.pos.x, this.pos.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0; // Reset performance
+
+        // Desenhar Trilhas
+        if (CONFIG.trails && this.history.length > 1) {
+            ctx.strokeStyle = this.glow;
+            ctx.lineWidth = 0.5;
+            ctx.globalAlpha = 0.4;
+            ctx.beginPath();
+            ctx.moveTo(this.history[0].x, this.history[0].y);
+            for (let i = 1; i < this.history.length; i++) {
+                ctx.lineTo(this.history[i].x, this.history[i].y);
+            }
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        }
+    }
+}
+
+// --- MOTOR DE FÍSICA ---
+function calculateGravity() {
+    // O(N^2) loop - Cada partícula interage com todas as outras
+    for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+            const p1 = particles[i];
+            const p2 = particles[j];
+
+            // Vetor p1 -> p2
+            const dx = p2.pos.x - p1.pos.x;
+            const dy = p2.pos.y - p1.pos.y;
+            const distSq = dx*dx + dy*dy;
+            const dist = Math.sqrt(distSq);
+
+            // COLISÃO (Fusão Simples)
+            if (dist < (p1.radius + p2.radius) * 0.8) {
+                // A maior absorve a menor conservando momentum
+                if (p1.mass >= p2.mass) {
+                    absorb(p1, p2, j);
+                    j--; // Ajustar índice após remoção
+                } else {
+                    absorb(p2, p1, i);
+                    i--; // Ajustar índice
+                    break; // p1 se foi, saia do loop interno
+                }
+                continue;
+            }
+
+            // FORÇA GRAVITACIONAL
+            // F = G * (m1 * m2) / r^2
+            // Clamp na distância para evitar singularidades (Softening)
+            const forceStrength = (CONFIG.G * p1.mass * p2.mass) / (distSq + CONFIG.softening);
+
+            // Componentes da força
+            const fx = (dx / dist) * forceStrength;
+            const fy = (dy / dist) * forceStrength;
+
+            if (!p1.isStatic) {
+                p1.acc.x += fx / p1.mass * CONFIG.dt;
+                p1.acc.y += fy / p1.mass * CONFIG.dt;
+            }
+            if (!p2.isStatic) {
+                p2.acc.x -= fx / p2.mass * CONFIG.dt;
+                p2.acc.y -= fy / p2.mass * CONFIG.dt;
+            }
+        }
+    }
+}
+
+function absorb(predator, prey, preyIndex) {
+    // Conservação de Momentum: (m1v1 + m2v2) / (m1+m2)
+    const totalMass = predator.mass + prey.mass;
+    
+    if (!predator.isStatic) {
+        predator.vel.x = (predator.vel.x * predator.mass + prey.vel.x * prey.mass) / totalMass;
+        predator.vel.y = (predator.vel.y * predator.mass + prey.vel.y * prey.mass) / totalMass;
+    }
+
+    predator.mass += prey.mass;
+    predator.radius = Math.sqrt(predator.mass) * 2; // Recalcular tamanho
+    
+    // Flash visual na colisão
+    predator.color = '#fff';
+    setTimeout(() => {
+        if(!predator.isStatic) predator.color = `hsl(${Math.random()*60+200}, 100%, 70%)`;
+    }, 100);
+
+    particles.splice(preyIndex, 1);
+}
+
+// --- GAMELOOP ---
 let lastTime = 0;
-let posXDisplay = document.getElementById('pos-display');
-let fpsDisplay = document.getElementById('fps-counter');
+function loop(timestamp) {
+    // Stats
+    const dt = timestamp - lastTime;
+    lastTime = timestamp;
+    if(dt > 0) fpsSpan.innerText = Math.round(1000/dt);
+    countSpan.innerText = particles.length;
 
-// Resize
+    // Update Configs from UI
+    CONFIG.dt = parseFloat(timeSlider.value);
+    CONFIG.G = parseFloat(gSlider.value);
+    CONFIG.trails = trailCheck.checked;
+
+    // Render Background (Trail Effect)
+    // Usamos um fillRect com opacidade baixa para deixar rastro dos movimentos
+    if (CONFIG.trails) {
+        ctx.fillStyle = 'rgba(5, 5, 5, 0.3)';
+    } else {
+        ctx.fillStyle = 'rgba(5, 5, 5, 1)';
+    }
+    ctx.fillRect(0, 0, width, height);
+
+    // Physics Step
+    // Sub-stepping para maior precisão se o tempo estiver acelerado
+    const steps = CONFIG.dt > 1 ? 2 : 1;
+    for(let k=0; k<steps; k++) {
+        calculateGravity();
+        particles.forEach(p => p.update());
+    }
+
+    // Render Particles
+    // Composite 'lighter' faz as cores se somarem (efeito luz)
+    ctx.globalCompositeOperation = 'lighter';
+    particles.forEach(p => p.draw(ctx));
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Linha do mouse (Slingshot UI)
+    if (isDragging) {
+        ctx.strokeStyle = '#fff';
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(dragStart.x, dragStart.y);
+        ctx.lineTo(dragCurrent.x, dragCurrent.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        
+        // Desenhar círculo de previsão
+        ctx.beginPath();
+        ctx.arc(dragStart.x, dragStart.y, 10, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.fill();
+    }
+
+    requestAnimationFrame(loop);
+}
+
+// --- INPUT & SETUP ---
 function resize() {
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = width;
-    canvas.height = height;
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
 }
 window.addEventListener('resize', resize);
 resize();
 
-// Listeners de Teclado
-window.addEventListener('keydown', (e) => {
-    if (keys.hasOwnProperty(e.key) || keys.hasOwnProperty(e.code)) {
-        keys[e.key] = true;
-        if(e.key === "Shift") keys.shift = true;
-    }
-});
-window.addEventListener('keyup', (e) => {
-    if (keys.hasOwnProperty(e.key) || keys.hasOwnProperty(e.code)) {
-        keys[e.key] = false;
-        if(e.key === "Shift") keys.shift = false;
-    }
+// Slingshot Mechanism
+let isDragging = false;
+let dragStart = {x:0, y:0};
+let dragCurrent = {x:0, y:0};
+
+canvas.addEventListener('mousedown', e => {
+    isDragging = true;
+    dragStart = {x: e.clientX, y: e.clientY};
+    dragCurrent = {x: e.clientX, y: e.clientY};
 });
 
-// --- O MOTOR GRÁFICO (RAYCASTING) ---
+canvas.addEventListener('mousemove', e => {
+    if(isDragging) dragCurrent = {x: e.clientX, y: e.clientY};
+});
 
-function gameLoop(timestamp) {
-    // Delta Time para movimento suave independente de FPS
-    const deltaTime = (timestamp - lastTime) / 1000;
-    lastTime = timestamp;
-    fpsDisplay.innerText = Math.floor(1 / deltaTime);
+canvas.addEventListener('mouseup', e => {
+    if (!isDragging) return;
+    isDragging = false;
 
-    // 1. Limpar Tela (Desenhar Chão e Teto)
-    // Teto (Gradiente Escuro)
-    const gradientCeil = ctx.createLinearGradient(0, 0, 0, height / 2);
-    gradientCeil.addColorStop(0, "#001100");
-    gradientCeil.addColorStop(1, "#000");
-    ctx.fillStyle = gradientCeil;
-    ctx.fillRect(0, 0, width, height / 2);
-
-    // Chão (Gradiente Cyber)
-    const gradientFloor = ctx.createLinearGradient(0, height / 2, 0, height);
-    gradientFloor.addColorStop(0, "#050505");
-    gradientFloor.addColorStop(1, "#112211");
-    ctx.fillStyle = gradientFloor;
-    ctx.fillRect(0, height / 2, width, height / 2);
-
-    // Efeito de Grid no Chão (Pseudo 3D simples)
-    ctx.strokeStyle = "rgba(0, 255, 0, 0.1)";
-    ctx.beginPath();
-    for(let i=0; i<width; i+=100) {
-        ctx.moveTo(width/2, height/2);
-        ctx.lineTo(i - (player.x * 50), height); // Movimento paralaxe falso
-    }
-    ctx.stroke();
-
-    // 2. Raycasting (O Coração da Engine)
-    for (let x = 0; x < width; x++) {
-        // Calcular posição e direção do raio
-        const cameraX = 2 * x / width - 1; // x no espaço da câmera (-1 a 1)
-        const rayDirX = player.dirX + player.planeX * cameraX;
-        const rayDirY = player.dirY + player.planeY * cameraX;
-
-        // Em qual quadrado do mapa estamos?
-        let mapX = Math.floor(player.x);
-        let mapY = Math.floor(player.y);
-
-        // Comprimento do raio da posição atual para o próximo lado x ou y
-        let sideDistX;
-        let sideDistY;
-
-        // Comprimento do raio de um lado x ou y para o próximo lado x ou y
-        // Fórmula simplificada para evitar divisão por zero
-        const deltaDistX = (rayDirX === 0) ? 1e30 : Math.abs(1 / rayDirX);
-        const deltaDistY = (rayDirY === 0) ? 1e30 : Math.abs(1 / rayDirY);
-
-        let perpWallDist; // Distância perpendicular (evita efeito olho de peixe)
-
-        // Direção do passo (+1 ou -1) e SideDist inicial
-        let stepX;
-        let stepY;
-
-        let hit = 0; // Colidiu com parede?
-        let side; // Foi parede N/S ou L/O?
-
-        // Configurar passos iniciais
-        if (rayDirX < 0) {
-            stepX = -1;
-            sideDistX = (player.x - mapX) * deltaDistX;
-        } else {
-            stepX = 1;
-            sideDistX = (mapX + 1.0 - player.x) * deltaDistX;
-        }
-        if (rayDirY < 0) {
-            stepY = -1;
-            sideDistY = (player.y - mapY) * deltaDistY;
-        } else {
-            stepY = 1;
-            sideDistY = (mapY + 1.0 - player.y) * deltaDistY;
-        }
-
-        // DDA (Digital Differential Analyzer) - O loop de busca
-        while (hit === 0) {
-            // Pular para o próximo quadrado no mapa (na direção X ou Y)
-            if (sideDistX < sideDistY) {
-                sideDistX += deltaDistX;
-                mapX += stepX;
-                side = 0; // Parede X
-            } else {
-                sideDistY += deltaDistY;
-                mapY += stepY;
-                side = 1; // Parede Y
-            }
-            // Checar colisão
-            if (worldMap[mapX][mapY] > 0) hit = 1;
-        }
-
-        // Calcular distância projetada na câmera
-        if (side === 0) perpWallDist = (sideDistX - deltaDistX);
-        else            perpWallDist = (sideDistY - deltaDistY);
-
-        // Calcular altura da linha a desenhar
-        const lineHeight = Math.floor(height / perpWallDist);
-
-        // Calcular onde começar e terminar o desenho vertical
-        let drawStart = -lineHeight / 2 + height / 2;
-        if (drawStart < 0) drawStart = 0;
-        let drawEnd = lineHeight / 2 + height / 2;
-        if (drawEnd >= height) drawEnd = height - 1;
-
-        // Escolher Cor Baseada no Tipo de Parede e Lado
-        const wallType = worldMap[mapX][mapY];
-        let color;
-
-        // Cores Cyberpunk
-        if(wallType === 1) color = side === 1 ? [0, 180, 0] : [0, 255, 0]; // Verde Matrix
-        if(wallType === 2) color = side === 1 ? [0, 150, 200] : [0, 243, 255]; // Azul Neon
-        if(wallType === 3) color = side === 1 ? [180, 0, 0] : [255, 50, 50]; // Vermelho Alerta
-
-        // Aplicar "Fog" (Escurecer com distância)
-        // Quanto maior perpWallDist, mais escuro
-        const brightness = Math.max(0, 1 - (perpWallDist / 20)); 
-        
-        const r = Math.floor(color[0] * brightness);
-        const g = Math.floor(color[1] * brightness);
-        const b = Math.floor(color[2] * brightness);
-
-        ctx.fillStyle = `rgb(${r},${g},${b})`;
-        
-        // Desenhar a linha vertical
-        ctx.fillRect(x, drawStart, 1, drawEnd - drawStart);
-    }
-
-    // 3. Atualizar Movimento
-    const moveSpeed = (keys.shift ? 8.0 : 4.0) * deltaTime; // Correr com Shift
-    const rotSpeed = 2.5 * deltaTime;
-
-    // Mover Frente/Trás
-    if (keys.w || keys.ArrowUp) {
-        if(worldMap[Math.floor(player.x + player.dirX * moveSpeed)][Math.floor(player.y)] === 0) 
-            player.x += player.dirX * moveSpeed;
-        if(worldMap[Math.floor(player.x)][Math.floor(player.y + player.dirY * moveSpeed)] === 0) 
-            player.y += player.dirY * moveSpeed;
-    }
-    if (keys.s || keys.ArrowDown) {
-        if(worldMap[Math.floor(player.x - player.dirX * moveSpeed)][Math.floor(player.y)] === 0) 
-            player.x -= player.dirX * moveSpeed;
-        if(worldMap[Math.floor(player.x)][Math.floor(player.y - player.dirY * moveSpeed)] === 0) 
-            player.y -= player.dirY * moveSpeed;
-    }
-
-    // Rotacionar (Matriz de Rotação simples)
-    if (keys.d || keys.ArrowRight) {
-        const oldDirX = player.dirX;
-        player.dirX = player.dirX * Math.cos(-rotSpeed) - player.dirY * Math.sin(-rotSpeed);
-        player.dirY = oldDirX * Math.sin(-rotSpeed) + player.dirY * Math.cos(-rotSpeed);
-        const oldPlaneX = player.planeX;
-        player.planeX = player.planeX * Math.cos(-rotSpeed) - player.planeY * Math.sin(-rotSpeed);
-        player.planeY = oldPlaneX * Math.sin(-rotSpeed) + player.planeY * Math.cos(-rotSpeed);
-    }
-    if (keys.a || keys.ArrowLeft) {
-        const oldDirX = player.dirX;
-        player.dirX = player.dirX * Math.cos(rotSpeed) - player.dirY * Math.sin(rotSpeed);
-        player.dirY = oldDirX * Math.sin(rotSpeed) + player.dirY * Math.cos(rotSpeed);
-        const oldPlaneX = player.planeX;
-        player.planeX = player.planeX * Math.cos(rotSpeed) - player.planeY * Math.sin(rotSpeed);
-        player.planeY = oldPlaneX * Math.sin(rotSpeed) + player.planeY * Math.cos(rotSpeed);
-    }
-
-    // Atualizar Hud Texto
-    posXDisplay.innerText = `${player.x.toFixed(1)} , ${player.y.toFixed(1)}`;
-
-    // Renderizar Minimapa
-    drawMinimap();
-
-    requestAnimationFrame(gameLoop);
-}
-
-function drawMinimap() {
-    // Limpar
-    miniCtx.fillStyle = "rgba(0,0,0,0.9)";
-    miniCtx.fillRect(0,0, 150, 150);
-
-    const cellSize = 150 / mapWidth; // Escalar mapa para caber
-
-    // Desenhar Paredes
-    for(let x=0; x<mapWidth; x++) {
-        for(let y=0; y<mapHeight; y++) {
-            if(worldMap[x][y] > 0) {
-                miniCtx.fillStyle = worldMap[x][y] === 2 ? "#00f3ff" : "#0f0";
-                miniCtx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
-            }
-        }
-    }
-
-    // Desenhar Player
-    miniCtx.fillStyle = "red";
-    miniCtx.beginPath();
-    miniCtx.arc(player.x * cellSize, player.y * cellSize, 3, 0, Math.PI*2);
-    miniCtx.fill();
+    // Calcular vetor de lançamento (Invertido, estilo estilingue)
+    const vx = (dragStart.x - e.clientX) * 0.05;
+    const vy = (dragStart.y - e.clientY) * 0.05;
     
-    // Desenhar Direção (Pequena linha)
-    miniCtx.strokeStyle = "red";
-    miniCtx.beginPath();
-    miniCtx.moveTo(player.x * cellSize, player.y * cellSize);
-    miniCtx.lineTo((player.x + player.dirX * 2) * cellSize, (player.y + player.dirY * 2) * cellSize);
-    miniCtx.stroke();
+    // Adicionar partícula
+    // Massa aleatória entre 2 e 10
+    const mass = Math.random() * 8 + 2;
+    particles.push(new Particle(dragStart.x, dragStart.y, mass, vx, vy));
+});
+
+// UI Buttons
+document.getElementById('btn-clear').addEventListener('click', () => {
+    particles = [];
+});
+
+document.getElementById('btn-galaxy').addEventListener('click', spawnGalaxy);
+
+function spawnGalaxy() {
+    const centerX = width / 2;
+    const centerY = height / 2;
+
+    // Buraco Negro Supermassivo no centro
+    particles.push(new Particle(centerX, centerY, 400, 0, 0, false)); // Static = false para ele se mover levemente
+
+    // Criar braços espirais
+    const numParticles = 150;
+    for (let i = 0; i < numParticles; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 100 + Math.random() * 300; // Distância do centro
+        
+        // Velocidade Orbital (v = sqrt(GM/r))
+        // Isso faz com que entrem em órbita em vez de cair direto
+        const velocity = Math.sqrt(CONFIG.G * 400 / dist);
+        
+        // Vetor perpendicular ao raio para orbitar
+        const vx = Math.sin(angle) * velocity;
+        const vy = -Math.cos(angle) * velocity;
+
+        // Posição
+        const px = centerX + Math.cos(angle) * dist;
+        const py = centerY + Math.sin(angle) * dist;
+
+        particles.push(new Particle(px, py, Math.random() * 3 + 1, vx, vy));
+    }
 }
 
-// Iniciar
-requestAnimationFrame(gameLoop);
+// Spawn inicial
+spawnGalaxy();
+
+requestAnimationFrame(loop);
 
 </script>
 </body>
